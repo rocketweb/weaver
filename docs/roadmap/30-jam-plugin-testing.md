@@ -2,7 +2,7 @@
 
 This guide is for the first human test of the Jam plugin: Jam bug reports arriving in Weaver, becoming issues, linking back, and recordings requested from issues. It covers plugin version 0.3.0. The design and its limits are in [30-jam-plugin.md](30-jam-plugin.md).
 
-Report problems to [TK: where testers should report]. For each one, say what you did, what you expected, and what happened. A Jam of the problem is ideal.
+Report a problem by capturing a Jam on the Weaver page where it happened. In the Jam, say what you did, what you expected, and what happened. A routing rule turns Jams captured on Weaver's own pages into issues in the **Jam Feedback** project (setup step 10). If capturing or delivering the Jam is the problem, create an issue in **Jam Feedback** by hand with the same three things.
 
 ## Setup (an administrator does this once)
 
@@ -17,6 +17,7 @@ The Weaver you test against must run this branch at a public HTTPS address. Jam 
 7. **Verify.** Back on **Apps > Jam > Connection**, choose **Verify connection**. Every status row except **Last webhook** should show a green check. **Last webhook** turns green after the first Jam arrives, and **Access token** stays amber while the token expires within 14 days.
 8. **Choose a connected domain (optional).** On the same page, **Connected domains** lists your Jam workspace's connected domains. To get console and network logs on requested recordings, copy a verified domain's ID into the plugin's **Connected domain for recording requests** setting. If the list is empty, leave the setting empty; request links then capture no logs.
 9. **Give testers access.** In **Administration > Roles & Permissions**, give testers' roles **View Jams**, **Link Jams**, and **Triage Jams**. Keep **Administer Jam** for whoever manages the connection and rules. Testers also need membership in at least one test project.
+10. **Route tester reports.** Create a project named **Jam Feedback** and make every tester a member. In **Apps > Jam > Rules**, add a rule for the host testers use to reach Weaver (and any staging host) that creates an issue right away in **Jam Feedback**, with a label such as `tester-report`. The rule takes the host, so no other project's rule can claim it unless the two rules use different paths.
 
 ## What to try
 
