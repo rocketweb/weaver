@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import type { StatusCategory } from '@weaver/shared';
 import { useAddWorkflowStatus } from '@/api/hooks-admin';
-import { STATUS_FIELD_HELP } from './statusFieldHelp';
+import { NEW_STATUS_TRANSITION_HELP, STATUS_FIELD_HELP } from './statusFieldHelp';
 
 interface AddStatusPanelProps {
   workflowId: string;
@@ -135,13 +135,19 @@ export function AddStatusPanel({ workflowId, open, onClose }: AddStatusPanelProp
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={addStatus.isPending}
-            className="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
-          >
-            {addStatus.isPending ? 'Adding...' : 'Add Status'}
-          </button>
+          <div>
+            <button
+              type="submit"
+              disabled={addStatus.isPending}
+              aria-describedby={`${helpId}-transitions`}
+              className="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {addStatus.isPending ? 'Adding...' : 'Add Status'}
+            </button>
+            <p id={`${helpId}-transitions`} className="mt-1 text-xs text-gray-500">
+              {NEW_STATUS_TRANSITION_HELP}
+            </p>
+          </div>
         </div>
       </form>
     </div>

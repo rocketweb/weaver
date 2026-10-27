@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WorkflowStatus } from '@weaver/shared';
 import { AddStatusPanel } from './AddStatusPanel';
 import { EditPanel } from './EditPanel';
-import { STATUS_FIELD_HELP } from './statusFieldHelp';
+import { NEW_STATUS_TRANSITION_HELP, STATUS_FIELD_HELP } from './statusFieldHelp';
 
 vi.mock('@/api/hooks-admin', () => ({
   useAddWorkflowStatus: () => ({ isPending: false, mutate: vi.fn() }),
@@ -44,6 +44,15 @@ describe('workflow status panels', () => {
     expect(screen.getByText(STATUS_FIELD_HELP.initial)).toBeVisible();
     expect(screen.getByText(STATUS_FIELD_HELP.terminal)).toBeVisible();
     expectStatusFieldHelp();
+  });
+
+  it('says a new status needs transitions and how to draw one', () => {
+    render(<AddStatusPanel workflowId="workflow-1" open onClose={vi.fn()} />);
+
+    expect(screen.getByText(NEW_STATUS_TRANSITION_HELP)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add Status' })).toHaveAccessibleDescription(
+      NEW_STATUS_TRANSITION_HELP,
+    );
   });
 
   it('explains Category, Initial, and Terminal when editing a status', () => {

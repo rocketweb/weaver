@@ -47,6 +47,29 @@ Each status has three settings in the workflow editor's **Add Status** and **Edi
 
 For a status such as Testing or Blocked, choose the category that should group it, usually In Progress, and leave **Terminal** off so the work still counts as open.
 
+A new status starts with no transitions. An issue can only move along a transition that starts at its current status, so until you draw some, no issue can reach the new status or leave it. To draw a transition, drag from one of the dots on the edge of a status to another status, then name it. Direction matters: a transition from In Progress to Testing does not let issues go back from Testing to In Progress.
+
+The editor flags a status that is missing a way in or a way out with **No transitions**, **No way in**, or **No way out**. The initial status is never flagged for a way in, because new issues start there. A terminal status is never flagged for a way out, because some finished states, such as Won't Do, are meant to be final.
+
+### Example: add Testing and Blocked
+
+The default workflow has three transitions: **Start Progress** (To Do → In Progress), **Done** (In Progress → Done), and **Reopen** (Done → To Do).
+
+1. Open **Workflows**, open the workflow, and choose **+ Add Status**. Add **Testing** with category In Progress and **Initial** and **Terminal** off, then add **Blocked** the same way. Both show **No transitions**.
+2. Draw these transitions:
+
+   | From | To | Name | Purpose |
+   | --- | --- | --- | --- |
+   | In Progress | Testing | Ready for Testing | Lets finished development reach Testing. |
+   | Testing | Done | Passed | Lets tested work finish. |
+   | Testing | In Progress | Failed | Sends work back when testing finds a problem. |
+   | In Progress | Blocked | Block | Marks work in progress as blocked. |
+   | Blocked | In Progress | Unblock | Lets blocked work resume. |
+
+3. If every issue should pass through Testing, select the **Done** transition from In Progress to Done and delete it. If you keep it, issues can skip Testing.
+
+Once both statuses have a way in and a way out, their flags disappear. Add more transitions if your team needs them, such as To Do → Blocked or Testing → Blocked.
+
 If a user cannot see a project or make a change, check organization membership, project membership, role permissions, and feature enablement in that order. See [Troubleshooting](https://github.com/jakwinkler/weaver/wiki/Troubleshooting).
 
 ---
@@ -65,6 +88,8 @@ Tenant data is stored in tenant schemas. Shared identity and memberships live in
 
 Completion reads `WorkflowStatusEntity.isTerminal`, not the status name or `category`. Sprint completion and velocity, dashboard counts, epic progress, and plugin issue candidates all filter on it. `category` feeds editor grouping and colors, plugin status colors, and the `status_category` automation condition. New issues take the workflow's `isInitial` status, and creating or updating a status with `isInitial: true` clears the flag on the workflow's other statuses.
 
+Every status change, whether through `POST /issues/:issueKey/transition`, `PATCH /issues/:issueKey`, or `PATCH /issues/bulk`, must match a `WorkflowTransition` in the issue's workflow whose `fromStatusId` is the issue's current status; otherwise the API returns 400 "Transition is not valid for the issue workflow and current status". `POST /workflows/:id/statuses` creates no transitions. The editor's **No way in** and **No way out** flags are computed in the browser from the workflow's transitions, ignoring self-transitions; the API does not reject a workflow with unreachable statuses.
+
 ### Source reference
 
 Checked against source revision [`1b1b370`](https://github.com/jakwinkler/weaver/commit/1b1b3704c37b4d1ab09347508d57968e1de38130).
@@ -75,5 +100,7 @@ Checked against source revision [`1b1b370`](https://github.com/jakwinkler/weaver
 - [apps/web/src/features/projects/ProjectSettingsPage.tsx](https://github.com/jakwinkler/weaver/blob/1b1b3704c37b4d1ab09347508d57968e1de38130/apps/web/src/features/projects/ProjectSettingsPage.tsx)
 
 Status settings checked against [`eb1e6d3`](https://github.com/jakwinkler/weaver/commit/eb1e6d307159b98e986221e434d376b0ae682252): [workflows service](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/modules/workflows/workflows.service.ts), [sprints service](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/modules/sprints/sprints.service.ts), [dashboard service](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/modules/dashboard/dashboard.service.ts), [issues service](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/modules/issues/issues.service.ts), [plugin context](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/plugins/plugin-context.factory.ts), and [automation conditions](https://github.com/jakwinkler/weaver/blob/eb1e6d307159b98e986221e434d376b0ae682252/apps/api/src/modules/automations/condition-evaluator.service.ts).
+
+Transition rules checked against [`f5a2482`](https://github.com/jakwinkler/weaver/commit/f5a248257d4fbdc900e51dd3b778173a3ea12d57): [issues service](https://github.com/jakwinkler/weaver/blob/f5a248257d4fbdc900e51dd3b778173a3ea12d57/apps/api/src/modules/issues/issues.service.ts), [default workflow seed](https://github.com/jakwinkler/weaver/blob/f5a248257d4fbdc900e51dd3b778173a3ea12d57/apps/api/src/core/tenant/tenant-provisioning.service.ts), and [workflow editor canvas](https://github.com/jakwinkler/weaver/blob/f5a248257d4fbdc900e51dd3b778173a3ea12d57/apps/web/src/features/workflows/WorkflowCanvas.tsx).
 
 Pilot update checked against [`ce5494a`](https://github.com/jakwinkler/weaver/commit/ce5494a445f0a5412cf7e0be378308afbeb5e5f8): [directory privacy policy](https://github.com/jakwinkler/weaver/blob/ce5494a445f0a5412cf7e0be378308afbeb5e5f8/docs/security/project-directory-privacy.md), [project access service](https://github.com/jakwinkler/weaver/blob/ce5494a445f0a5412cf7e0be378308afbeb5e5f8/apps/api/src/core/tenant/project-access.service.ts), and [invitation browser checks](https://github.com/jakwinkler/weaver/blob/ce5494a445f0a5412cf7e0be378308afbeb5e5f8/apps/web/e2e/invitations.spec.ts).

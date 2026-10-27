@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { StatusCategory } from '@weaver/shared';
 import type { StatusNodeData } from '../hooks/useWorkflowNodes';
+import type { TransitionGaps } from '../utils/transitionGaps';
 
 const CATEGORY_STYLES: Record<
   StatusCategory,
@@ -11,6 +12,29 @@ const CATEGORY_STYLES: Record<
   in_progress: { bg: '#fef3c7', border: '#fcd34d', label: 'In Progress' },
   done: { bg: '#d1fae5', border: '#6ee7b7', label: 'Done' },
 };
+
+// Shown when issues cannot reach or leave a status, such as one just added with + Add Status.
+function transitionGapBadge({ noWayIn, noWayOut }: TransitionGaps) {
+  if (noWayIn && noWayOut) {
+    return {
+      label: 'No transitions',
+      title: 'Issues cannot reach or leave this status. Drag from a dot on its edge to another status.',
+    };
+  }
+  if (noWayIn) {
+    return {
+      label: 'No way in',
+      title: 'No transition leads here, so issues cannot reach this status.',
+    };
+  }
+  if (noWayOut) {
+    return {
+      label: 'No way out',
+      title: 'No transition leaves this status, so issues here cannot move on.',
+    };
+  }
+  return null;
+}
 
 const handleStyle: React.CSSProperties = {
   width: 8,
@@ -25,8 +49,9 @@ export const StatusNode: React.NamedExoticComponent<
   data,
   selected,
 }: NodeProps & { data: StatusNodeData }) {
-  const { status } = data;
+  const { status, gaps } = data;
   const cat = CATEGORY_STYLES[status.category];
+  const gapBadge = transitionGapBadge(gaps);
 
   return (
     <div
@@ -55,6 +80,14 @@ export const StatusNode: React.NamedExoticComponent<
           <div className="text-xs text-gray-500">{cat.label}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {gapBadge && (
+            <span
+              title={gapBadge.title}
+              className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800 ring-1 ring-amber-400"
+            >
+              {gapBadge.label}
+            </span>
+          )}
           {status.isInitial && (
             <span
               style={{ background: '#3b82f6' }}

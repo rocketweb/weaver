@@ -110,7 +110,7 @@ export function WorkflowCanvas({
     [positions],
   );
 
-  const derivedNodes = useWorkflowNodes(statuses, savedPositions);
+  const derivedNodes = useWorkflowNodes(statuses, transitions, savedPositions);
   const derivedEdges = useWorkflowEdges(
     transitions,
     handleDeleteTransition,
