@@ -30,6 +30,9 @@ function issue(id: string, priority: Issue['priority']): Issue {
   };
 }
 
+const defaultStatuses = [{ id: statusId, name: 'To Do', color: '#6b7280', category: 'todo', position: 0 }];
+const statuses = [...defaultStatuses];
+
 const highIssue = issue('1', 'high');
 const lowIssue = issue('2', 'low');
 const board: Board = {
@@ -61,7 +64,7 @@ vi.mock('@/api', () => ({
   useProjectIssues: () => ({ data: { data: boardIssues.issues }, isLoading: false }),
   useProjectWorkflow: () => ({
     data: {
-      statuses: [{ id: statusId, name: 'To Do', color: '#6b7280', category: 'todo', position: 0 }],
+      statuses,
     },
   }),
   useProjectPlugins: () => ({
@@ -81,7 +84,12 @@ vi.mock('@/api/hooks-phase2', () => ({
   useUpdateBoard: () => ({ mutateAsync: vi.fn(), isPending: false, isError: false }),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  statuses.splice(0, statuses.length, ...defaultStatuses);
+  boardIssues.issues = [highIssue, lowIssue];
+  boardIssues.board = board;
+});
 
 describe('KanbanBoard swimlanes and WIP limits', () => {
   it('renders collapsible swimlanes and highlights a full status column', () => {
@@ -105,5 +113,38 @@ describe('KanbanBoard swimlanes and WIP limits', () => {
     expect(screen.queryByText('high priority work')).toBeNull();
     expect(screen.getByText('low priority work')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Expand High swimlane' })).not.toBeNull();
+  });
+});
+
+describe('completed issue visibility', () => {
+  it.each(['none', 'priority'] as const)('can reveal older completed issues with %s grouping', (swimlaneField) => {
+    const doneId = 'closed-status';
+    statuses.push({ id: doneId, name: 'Delivered', category: 'done', color: '#008800', position: 1 });
+    const completed = Array.from({ length: 12 }, (_, i) => ({
+      ...issue(String(10 + i), 'high'),
+      statusId: doneId,
+      updatedAt: new Date(Date.UTC(2026, 0, i + 1)),
+    }));
+    boardIssues.issues = [highIssue, ...completed];
+    boardIssues.board = {
+      ...board,
+      config: { swimlaneField, columns: [{ name: 'Tracked work', statusIds: [statusId, doneId] }] },
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KanbanBoard />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getAllByTestId('kanban-card')).toHaveLength(11);
+    expect(screen.getByText(highIssue.key)).toBeTruthy();
+    expect(screen.getByText(completed[2].key)).toBeTruthy();
+    expect(screen.queryByText(completed[0].key)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 older completed issues' }));
+    expect(screen.getAllByTestId('kanban-card')).toHaveLength(13);
+    expect(screen.getByText(completed[0].key)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide older completed issues' }));
+    expect(screen.queryByText(completed[0].key)).toBeNull();
+    expect(screen.getByText(highIssue.key)).toBeTruthy();
   });
 });
