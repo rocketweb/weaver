@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -75,6 +75,9 @@ interface WorkflowStatus {
   color?: string | null;
   category: string;
 }
+
+const RECENT_DONE_LIMIT = 10;
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 function buildStatusColumns(
   issues: Issue[],
@@ -261,6 +264,7 @@ function SortableIssueCard({
 
 function DroppableColumn({
   column,
+  hiddenIssueIds,
   isOver,
   canEdit,
   containerId,
@@ -272,6 +276,7 @@ function DroppableColumn({
   onIssueFocus,
 }: {
   column: StatusColumn;
+  hiddenIssueIds: ReadonlySet<string>;
   isOver: boolean;
   canEdit: boolean;
   containerId: string;
@@ -288,7 +293,8 @@ function DroppableColumn({
     data: { type: 'column', containerId, statusId: column.statusId, swimlaneValue },
   });
 
-  const issueIds = column.issues.map((i) => i.id);
+  const visibleIssues = column.issues.filter((issue) => !hiddenIssueIds.has(issue.id));
+  const issueIds = visibleIssues.map((i) => i.id);
   const pointTotal = column.issues.reduce((total, issue) => total + (issue.storyPoints ?? 0), 0);
 
   return (
@@ -324,7 +330,7 @@ function DroppableColumn({
       </div>
       <SortableContext items={issueIds} strategy={verticalListSortingStrategy}>
         <div className="flex min-h-[60px] flex-col gap-2">
-          {column.issues.map((issue) => (
+          {visibleIssues.map((issue) => (
             <SortableIssueCard
               key={issue.id}
               issue={issue}
@@ -425,11 +431,31 @@ export function KanbanBoard() {
   const isLoading = projectLoading || boardsLoading || boardFeature.isLoading || (!!boards?.length && boardIssuesLoading);
   const hasBoards = Boolean(boards && boards.length > 0);
   const boardEnabled = boardFeature.enabled;
-  const keyboardIssues = localIssues ?? boardData?.issues ?? [];
-  const keyboardStatuses = (workflow?.statuses || []) as WorkflowStatus[];
+  const [expandedBoardId, setExpandedBoardId] = useState<string | null>(null);
+  const issues = useMemo(
+    () => localIssues ?? boardData?.issues ?? [],
+    [localIssues, boardData?.issues],
+  );
+  const olderDoneIds = useMemo(() => {
+    const doneStatuses = new Set(
+      workflow?.statuses.filter((status) => status.category === 'done').map((status) => status.id),
+    );
+    const completed = issues.filter((issue) => doneStatuses.has(issue.statusId));
+    completed.sort((a, b) =>
+      new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime() || a.id.localeCompare(b.id),
+    );
+    return new Set(completed.slice(RECENT_DONE_LIMIT).map((issue) => issue.id));
+  }, [issues, workflow?.statuses]);
+  const expanded = expandedBoardId === activeBoardId;
+  const hiddenIssueIds = expanded ? EMPTY_IDS : olderDoneIds;
+  const keyboardIssues = useMemo(
+    () => issues.filter((issue) => !hiddenIssueIds.has(issue.id)),
+    [issues, hiddenIssueIds],
+  );
+  const statuses = (workflow?.statuses || []) as WorkflowStatus[];
   const keyboardColumns = buildStatusColumns(
     keyboardIssues,
-    keyboardStatuses,
+    statuses,
     boardData?.board.config,
   ).map((column) => ({
     statusId: column.statusId,
@@ -523,8 +549,6 @@ export function KanbanBoard() {
 
   const board = boardData?.board ?? boards?.[0];
   if (!board) return null;
-  const issues = localIssues ?? boardData?.issues ?? [];
-  const statuses = (workflow?.statuses || []) as WorkflowStatus[];
   const swimlaneField = board.config.swimlaneField ?? 'none';
   const wipLimits = board.config.wipLimits ?? {};
 
@@ -535,7 +559,9 @@ export function KanbanBoard() {
   const totalIssuesByStatus = new Map(
     allColumns.map((column) => [column.statusId, column.issues.length]),
   );
-  const swimlanes = buildSwimlanes(issues, swimlaneField, boardData?.groups ?? []);
+  const swimlanes = buildSwimlanes(issues, swimlaneField, boardData?.groups ?? []).filter(
+    (lane) => !lane.issues.length || lane.issues.some((issue) => !hiddenIssueIds.has(issue.id)),
+  );
 
   const resolveDropTarget = (over: DragOverEvent['over']) => {
     if (!over) return null;
@@ -689,6 +715,18 @@ export function KanbanBoard() {
             {issues.length} issue{issues.length !== 1 ? 's' : ''}
           </span>
         </div>
+        {olderDoneIds.size > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={expanded}
+            onClick={() => setExpandedBoardId(expanded ? null : activeBoardId)}
+          >
+            {expanded
+              ? 'Hide older completed issues'
+              : `Show ${olderDoneIds.size} older completed ${olderDoneIds.size === 1 ? 'issue' : 'issues'}`}
+          </Button>
+        )}
         <BoardSettings
           config={board.config}
           statuses={statuses.map((status) => ({ id: status.id, name: status.name }))}
@@ -737,6 +775,7 @@ export function KanbanBoard() {
                   <DroppableColumn
                     key={column.statusId}
                     column={column}
+                    hiddenIssueIds={hiddenIssueIds}
                     containerId={containerId}
                     swimlaneValue={null}
                     totalIssueCount={totalIssuesByStatus.get(column.statusId) ?? 0}
@@ -783,6 +822,7 @@ export function KanbanBoard() {
                           <DroppableColumn
                             key={column.statusId}
                             column={column}
+                            hiddenIssueIds={hiddenIssueIds}
                             containerId={containerId}
                             swimlaneValue={swimlane.value}
                             totalIssueCount={totalIssuesByStatus.get(column.statusId) ?? 0}
